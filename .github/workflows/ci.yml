@@ -26,12 +26,32 @@ jobs:
         run: pytest
         working-directory: app
 
-  build:
+  build-and-push:
     runs-on: ubuntu-latest
     needs: test
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Lay code ve
         uses: actions/checkout@v4
 
-      - name: Build Docker image
-        run: docker build -t devops-journey-web:ci ./app
+      - name: Dang nhap GHCR
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Viet thuong ten repo
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}-web" >> "$GITHUB_ENV"
+
+      - name: Build image
+        run: docker build -t $IMAGE:latest -t $IMAGE:${{ github.sha }} ./app
+
+      - name: Day image len GHCR
+        if: github.event_name == 'push'
+        run: |
+          docker push $IMAGE:latest
+          docker push $IMAGE:${{ github.sha }}
